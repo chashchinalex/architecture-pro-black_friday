@@ -1,0 +1,30 @@
+@startuml
+!theme spacelab
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+LAYOUT_TOP_DOWN()
+
+System_Boundary(s1, "MongoDB Cluster") {
+  Container(router, "mongos router", "MongoDB router", "Маршрутизирует запросы к шардам")
+  Container(shard1, "Shard 1", "MongoDB instance", "Часть данных")
+  Container(shard2, "Shard 2", "MongoDB instance", "Часть данных")
+  Container(shardN, "Shard N", "MongoDB instance", "Часть данных")
+}
+
+Person(app, "Приложение (pymongo-api)", "Отправляет запросы к MongoDB через драйвер")
+
+Rel(app, router, "Запросы к коллекциям", "MongoDB Driver")
+Rel(router, shard1, "распределённые данные")
+Rel(router, shard2, "распределённые данные")
+Rel(router, shardN, "распределённые данные")
+
+System_Boundary(b1, "Логическая структура коллекций") {
+  ContainerDb(orders, "orders", "Collection", "Шард-ключ: { user_id, created_at }")
+  ContainerDb(products, "products", "Collection", "Шард-ключ: { category, _id: hashed }")
+  ContainerDb(carts, "carts", "Collection", "Шард-ключ: { owner_key: hashed }")
+}
+
+Rel(router, orders, "чтение/запись заказов")
+Rel(router, products, "чтение/обновление товаров")
+Rel(router, carts, "операции с корзинами")
+
+@enduml

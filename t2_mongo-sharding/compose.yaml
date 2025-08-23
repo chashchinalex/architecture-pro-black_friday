@@ -1,0 +1,45 @@
+name: mongo-sharding
+services:
+  configSrv:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: configSrv
+    command: ["--configsvr","--replSet","configSrv","--bind_ip_all","--port","27017"]
+    ports: ["27017:27017"]
+    volumes: [config-data:/data/db]
+
+  shard1-1-data:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard1-1-data
+    command: ["--shardsvr","--replSet","shard1-1-data","--bind_ip_all","--port","27018"]
+    ports: ["27018:27018"]
+    volumes: [shard1-1-data:/data/db]
+
+  shard2-1-data:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: shard2-1-data
+    command: ["--shardsvr","--replSet","shard2-1-data","--bind_ip_all","--port","27019"]
+    ports: ["27019:27019"]
+    volumes: [shard2-1-data:/data/db]
+
+  mongos_router:
+    image: dh-mirror.gitverse.ru/mongo:latest
+    container_name: mongos_router
+    depends_on: [configSrv, shard1-1-data, shard2-1-data]
+    command: ["mongos","--configdb","configSrv/configSrv:27017","--bind_ip_all","--port","27020"]
+    ports: ["27020:27020"]
+
+  pymongo_api:
+    container_name: pymongo_api
+    build:
+      context: api_app
+      dockerfile: Dockerfile
+    depends_on: [mongos_router]
+    ports: ["8080:8080"]
+    environment:
+      MONGODB_URL: "mongodb://mongos_router:27020"
+      MONGODB_DATABASE_NAME: "somedb"
+
+volumes:
+  config-data:
+  shard1-1-data:
+  shard2-1-data:
