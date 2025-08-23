@@ -1,0 +1,81 @@
+@startuml
+!theme spacelab
+title "Мобильный мир — микросервисы и шардированный MongoDB кластер (C2/C3)"
+
+skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam wrapWidth 240
+skinparam dpi 140
+
+actor "Покупатель" as User
+
+rectangle "Каналы" {
+  component "Web SPA" as Web
+  component "Mobile App" as Mobile
+}
+
+component "API Gateway" as APIGW
+
+package "Сервисы домена" {
+  component "Catalog API" as Catalog
+  component "Cart API" as Cart
+  component "Order API" as Order
+}
+
+cloud "MongoDB Cluster" as MDB {
+  node "mongos\n(router xN)" as Mongos
+  frame "Shards (реплика-сеты)" {
+    node "Shard 1 (RS)" as Sh1
+    node "Shard 2 (RS)" as Sh2
+    node "Shard N (RS)" as ShN
+  }
+  database "Config Servers" as Cfg
+}
+
+' Доступ приложений
+User --> Web
+User --> Mobile
+Web --> APIGW
+Mobile --> APIGW
+APIGW --> Catalog
+APIGW --> Cart
+APIGW --> Order
+
+' Подключение к MongoDB через mongos
+Catalog --> Mongos
+Cart --> Mongos
+Order --> Mongos
+Mongos --> Sh1
+Mongos --> Sh2
+Mongos --> ShN
+Mongos --> Cfg
+
+' Коллекции и ключи шардирования (как заметки)
+note right of Catalog
+  Коллекция: products
+  Shard Key: { category: 1, _id: "hashed" }
+  Индексы:
+    - { category: 1, price: 1 }
+    - { sku: 1 } unique
+    - { name: "text" }
+end note
+
+note right of Order
+  Коллекция: orders
+  Shard Key: { user_id: 1, created_at: 1 }
+  Формат _id: "u:<user_id>:<ObjectId>"
+  Индексы:
+    - { user_id: 1, created_at: -1 }
+    - { status: 1, created_at: -1 }
+end note
+
+note right of Cart
+  Коллекция: carts
+  Shard Key: { owner_key: "hashed" }
+  Индексы:
+    - TTL: { expires_at: 1 }
+    - Partial unique: { owner_key: 1, status: 1 }
+      partial: { status: "active" }
+end note
+
+@enduml
